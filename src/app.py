@@ -98,10 +98,39 @@ def signup_for_activity(activity_name: str, email: str):
     # Get the specific activity
     activity = activities[activity_name]
 
+    normalized_email = email.strip().lower()
+    if not normalized_email:
+        raise HTTPException(status_code=400, detail="Email is required")
+
     # Validate student is not already signed up
-    if email in activity["participants"]:
+    if any(participant.lower() == normalized_email for participant in activity["participants"]):
         raise HTTPException(status_code=400, detail="Student is already signed up for this activity")
 
+    if len(activity["participants"]) >= activity["max_participants"]:
+        raise HTTPException(status_code=400, detail="Activity is full")
+
     # Add student
-    activity["participants"].append(email)
-    return {"message": f"Signed up {email} for {activity_name}"}
+    activity["participants"].append(normalized_email)
+    return {"message": f"Signed up {normalized_email} for {activity_name}"}
+
+
+@app.delete("/activities/{activity_name}/signup")
+def unregister_from_activity(activity_name: str, email: str):
+    """Remove a student from an activity"""
+    if activity_name not in activities:
+        raise HTTPException(status_code=404, detail="Activity not found")
+
+    activity = activities[activity_name]
+    normalized_email = email.strip().lower()
+    participant = next(
+        (email for email in activity["participants"] if email.lower() == normalized_email),
+        None,
+    )
+    if participant is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Student is not signed up for this activity",
+        )
+
+    activity["participants"].remove(participant)
+    return {"message": f"Unregistered {normalized_email} from {activity_name}"}
